@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "cyji-stash-finder",
+  "version": "${version}",
+  "name": "Cyji Stash Finder",
+  "description": "Follows chunk trails by elytra and reports stashes to Discord. Made by cyji.",
+  "authors": ["cyji"],
+  "environment": "client",
+  "entrypoints": {
+    "meteor": ["com.cyji.stashfinder.CyjiStashFinderAddon"]
+  },
+  "custom": {
+    "meteor-client:color": "242,183,5",
+    "modmenu": { "parent": { "id": "meteor-client" } }
+  },
+  "depends": {
+    "java": ">=21",
+    "minecraft": ["${mc_version}"],
+    "meteor-client": "*"
+  }
+}
