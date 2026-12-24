@@ -160,6 +160,14 @@ public final class TrailAnalyzer {
      * places means the trail split: the one best lined up with our heading wins.
      */
     public static Step follow(ChunkMap map, int cx, int cz, double headX, double headZ, int radius) {
+        Step strict = follow(map, cx, cz, headX, headZ, radius, 1);
+        if (strict.status() == Status.FOLLOW) return strict;
+        // only if that fails, look across holes of up to two chunks (misread or not yet received)
+        Step bridged = follow(map, cx, cz, headX, headZ, radius, 3);
+        return bridged.status() == Status.FOLLOW ? bridged : strict;
+    }
+
+    private static Step follow(ChunkMap map, int cx, int cz, double headX, double headZ, int radius, int reach) {
         int[] start = nearestOld(map, cx, cz, 4);
         if (start == null) return new Step(Status.LOST, cx, cz, 0, false);
 
@@ -173,8 +181,8 @@ public final class TrailAnalyzer {
         while (!queue.isEmpty()) {
             int[] cell = queue.poll();
             cells.add(cell);
-            for (int ox = -1; ox <= 1; ox++) {
-                for (int oz = -1; oz <= 1; oz++) {
+            for (int ox = -reach; ox <= reach; ox++) {
+                for (int oz = -reach; oz <= reach; oz++) {
                     int nx = cell[0] + ox, nz = cell[1] + oz;
                     if (Math.abs(nx - cx) <= radius && Math.abs(nz - cz) <= radius && map.isOld(nx, nz)
                         && reached.add(ChunkMap.key(nx, nz))) {
@@ -255,34 +263,76 @@ public final class TrailAnalyzer {
         }
 
         if (target == null) {
-            int[] w = waypoint(map, parent, cx, cz, furthest);
+            int[] w = waypoint(map, parent, cx, cz, furthest, reach);
             return new Step(Status.END, w[0], w[1], 0, Math.hypot(furthest[0] - cx, furthest[1] - cz) <= 2);
         }
-        int[] w = waypoint(map, parent, cx, cz, target);
+        int[] w = waypoint(map, parent, cx, cz, target, reach);
         return new Step(Status.FOLLOW, w[0], w[1], clusters.size(), false);
     }
 
     /** The furthest chunk on the path to the goal that can be flown to in a straight line over old chunks. */
-    private static int[] waypoint(ChunkMap map, Map<Long, int[]> parent, int cx, int cz, int[] goal) {
+    private static int[] waypoint(ChunkMap map, Map<Long, int[]> parent, int cx, int cz, int[] goal, int reach) {
         List<int[]> path = new ArrayList<>();
         for (int[] c = goal; c != null; c = parent.get(ChunkMap.key(c[0], c[1]))) path.add(c);
         for (int i = 0; i < path.size(); i++) {
             int[] c = path.get(i);
-            if (clearLine(map, cx, cz, c[0], c[1])) return c;
+            if (clearLine(map, cx, cz, c[0], c[1], reach > 1 ? 5 : 0)) return c;
         }
         // we have drifted off the trail: head back to its nearest chunk, a little way along
         return path.get(Math.max(0, path.size() - 3));
     }
 
-    private static boolean clearLine(ChunkMap map, int x0, int z0, int x1, int z1) {
+    private static boolean clearLine(ChunkMap map, int x0, int z0, int x1, int z1, int allowed) {
         int samples = (int) Math.ceil(Math.hypot(x1 - x0, z1 - z0) * 2);
+        int missing = 0;
         for (int i = 1; i <= samples; i++) {
             double t = (double) i / samples;
             int x = (int) Math.floor(x0 + 0.5 + (x1 - x0) * t);
             int z = (int) Math.floor(z0 + 0.5 + (z1 - z0) * t);
-            if (!map.isOld(x, z)) return false;
+            missing = map.isOld(x, z) ? 0 : missing + 1;
+            if (missing > allowed) return false; // samples are half a chunk apart
         }
         return true;
+    }
+
+    /**
+     * The nearest group of at least {@code minSize} touching old chunks that has not been flown yet,
+     * trail-shaped or not. Null if there is none.
+     */
+    public static int[] nearestCluster(ChunkMap map, int cx, int cz, int radius, int minSize) {
+        Set<Long> seen = new HashSet<>();
+        int[] best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                int x = cx + dx, z = cz + dz;
+                if (!inside(x, z, cx, cz, radius) || !candidate(map, x, z) || !seen.add(ChunkMap.key(x, z))) continue;
+                List<int[]> group = new ArrayList<>();
+                ArrayDeque<int[]> queue = new ArrayDeque<>();
+                queue.add(new int[]{x, z});
+                while (!queue.isEmpty()) {
+                    int[] cell = queue.poll();
+                    group.add(cell);
+                    for (int ox = -1; ox <= 1; ox++) {
+                        for (int oz = -1; oz <= 1; oz++) {
+                            int nx = cell[0] + ox, nz = cell[1] + oz;
+                            if (inside(nx, nz, cx, cz, radius) && candidate(map, nx, nz) && seen.add(ChunkMap.key(nx, nz))) {
+                                queue.add(new int[]{nx, nz});
+                            }
+                        }
+                    }
+                }
+                if (group.size() < minSize) continue;
+                for (int[] c : group) {
+                    double d = Math.hypot(c[0] - cx, c[1] - cz);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        best = c;
+                    }
+                }
+            }
+        }
+        return best;
     }
 
     private static int[] nearestOld(ChunkMap map, int cx, int cz, int radius) {

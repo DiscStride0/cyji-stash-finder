@@ -29,6 +29,7 @@ public final class Flyer {
     private double maxSpeed;
     private double speed;
     private boolean landing;
+    private boolean faceTravel = true;
     private double climbOffset;
     private int jumpWait;
     private volatile boolean rubberbanded;
@@ -47,6 +48,13 @@ public final class Flyer {
         this.target = target;
         this.maxSpeed = maxSpeed;
         this.landing = false;
+        this.faceTravel = true;
+    }
+
+    /** Like cruise, but leaves the camera alone so the player can steer with it. */
+    public void cruiseFreeLook(Vec3d target, double maxSpeed) {
+        cruise(target, maxSpeed);
+        this.faceTravel = false;
     }
 
     /** Gentle vertical descent onto a point. */
@@ -145,7 +153,7 @@ public final class Flyer {
                     } else {
                         speed = 0;
                     }
-                    player.setYaw((float) Math.toDegrees(Math.atan2(-ux, uz)));
+                    if (faceTravel) player.setYaw((float) Math.toDegrees(Math.atan2(-ux, uz)));
                 } else {
                     speed = 0;
                 }
