@@ -1,6 +1,6 @@
 package com.cyji.stashfinder.modules;
 
-import com.cyji.stashfinder.CyjiStashFinderAddon;
+import com.cyji.stashfinder.CyjiStashFinder;
 import com.cyji.stashfinder.flight.Flyer;
 import com.cyji.stashfinder.flight.Landing;
 import com.cyji.stashfinder.stash.DiscordReporter;
@@ -622,7 +622,7 @@ public class CyjiStashFinder extends Module {
                 mc.execute(() -> info("Stash sent to Discord."));
             } catch (Exception e) {
                 // the webhook URL is a secret, so keep the exception message out of the log
-                CyjiStashFinderAddon.LOG.error("Stash report failed: {}", e.getClass().getSimpleName());
+                CyjiStashFinder.LOG.error("Stash report failed: {}", e.getClass().getSimpleName());
                 String why = e instanceof IOException ? e.getMessage() : e.getClass().getSimpleName();
                 mc.execute(() -> error("Could not send the stash: %s", why));
             }
@@ -670,7 +670,7 @@ public class CyjiStashFinder extends Module {
                 }
             }
         } catch (IOException | NumberFormatException e) {
-            CyjiStashFinderAddon.LOG.warn("Could not read saved history", e);
+            CyjiStashFinder.LOG.warn("Could not read saved history", e);
         }
     }
 
@@ -678,7 +678,7 @@ public class CyjiStashFinder extends Module {
         try {
             map.save(folder.resolve("chunks.bin"));
         } catch (IOException e) {
-            CyjiStashFinderAddon.LOG.warn("Could not save chunk history", e);
+            CyjiStashFinder.LOG.warn("Could not save chunk history", e);
         }
     }
 
